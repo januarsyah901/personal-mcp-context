@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  mcp-server:
+    build: .
+    container_name: personal-context-mcp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3031:3031"
+    volumes:
+      - ~/context-data:/app/.context
+    environment:
+      - PORT=3031
+      - CONTEXT_ROOT_DIR=/app/.context

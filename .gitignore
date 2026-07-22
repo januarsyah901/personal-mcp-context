@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables (sensitive!)
+.env
+.env.*
+!.env.example
+
+# Personal context data (sensitive! contains your personal info)
+.context/
+~/context-data/
+
+# Logs
+logs/
+*.log
+
+# Backup directories
+.backup/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor
+.vscode/
+.idea/
+
+# Test context data (temporary test artifacts)
+.test-context/
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
