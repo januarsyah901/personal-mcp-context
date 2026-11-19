@@ -36,8 +36,53 @@ import { logAccess, getAccessLog, purgeOldLogs } from './lib/logger.js';
 dotenv.config();
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
+
+// Basic security headers
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
+
 const port = parseInt(process.env.PORT || '3031', 10);
+const API_KEY = process.env.API_KEY || process.env.MCP_API_KEY;
+
+// ----------------------------------------------------
+// Authentication Middleware
+// ----------------------------------------------------
+function authenticateMcpRequest(req: express.Request, res: express.Response, next: express.NextFunction) {
+  if (!API_KEY) {
+    return next();
+  }
+
+  const authHeader = req.headers['authorization'];
+  let bearerToken: string | undefined;
+  if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
+    bearerToken = authHeader.substring(7).trim();
+  }
+
+  const apiKeyHeader = (req.headers['x-api-key'] || req.headers['api-key']) as string | undefined;
+  const queryApiKey = req.query.apiKey as string | undefined;
+
+  const providedToken = apiKeyHeader || bearerToken || queryApiKey;
+
+  if (!providedToken || providedToken !== API_KEY) {
+    console.warn(`[Security] Unauthorized access attempt to ${req.originalUrl} from ${req.ip || 'unknown'}`);
+    return res.status(401).json({
+      jsonrpc: '2.0',
+      error: {
+        code: -32001,
+        message: 'Unauthorized: Missing or invalid API key',
+      },
+      id: null,
+    });
+  }
+
+  next();
+}
+
+app.use('/mcp', authenticateMcpRequest);
 
 // ----------------------------------------------------
 // 0. MCP Server factory (stateless: new instance per request)
@@ -607,6 +652,11 @@ app.get('/health', (_req, res) => {
 
 async function startupHook() {
   console.log('[Startup] Executing initialization hooks...');
+  if (API_KEY) {
+    console.log('[Security] API_KEY authentication is enabled.');
+  } else {
+    console.warn('[Security] Warning: No API_KEY configured. Running in unauthenticated mode.');
+  }
   try {
     // Purge log entries > 30 days
     await purgeOldLogs();
